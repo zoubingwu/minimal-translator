@@ -3,7 +3,7 @@
   "name": "Minimal Translator",
   "version": "0.1.0",
   "description": "Progressively translates main webpage content and places each translation below its original paragraph.",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
   "host_permissions": ["https://translate.googleapis.com/*"],
   "background": {
     "service_worker": "background.js"

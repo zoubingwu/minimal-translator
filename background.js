@@ -1,6 +1,29 @@
 const TRANSLATE_URL = "https://translate.googleapis.com/translate_a/t";
 const MAX_BATCH_ITEMS = 50;
 const MAX_BATCH_CHARACTERS = 1800;
+const TRANSLATE_PAGE_MENU_ID = "translate-page";
+const DEFAULT_SETTINGS = {
+  sourceLanguage: "auto",
+  targetLanguage: "zh-CN",
+};
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({
+    id: TRANSLATE_PAGE_MENU_ID,
+    title: "Translate this page",
+    contexts: ["all"],
+  });
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== TRANSLATE_PAGE_MENU_ID || !tab?.id) {
+    return;
+  }
+
+  void translatePage(tab.id).catch((error) => {
+    console.error("Unable to translate page from context menu", error);
+  });
+});
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type !== "MT_TRANSLATE_BATCH") {
@@ -13,6 +36,25 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   return true;
 });
+
+async function translatePage(tabId) {
+  const settings = await chrome.storage.sync.get(DEFAULT_SETTINGS);
+
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files: ["vendor/Readability.js", "content.js"],
+  });
+
+  const response = await chrome.tabs.sendMessage(tabId, {
+    type: "MT_TRANSLATE_PAGE",
+    sourceLanguage: settings.sourceLanguage,
+    targetLanguage: settings.targetLanguage,
+  });
+
+  if (!response?.ok) {
+    throw new Error(response?.error || "Page translation failed");
+  }
+}
 
 async function translateAll(texts, sourceLanguage, targetLanguage) {
   if (!Array.isArray(texts) || texts.length === 0) {
